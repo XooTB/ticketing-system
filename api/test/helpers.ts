@@ -76,3 +76,34 @@ export async function makeUser(email: string, role: Role = 'CUSTOMER') {
   const user = await insertUser(email, role);
   return { ...user, token: await signToken(user.id, role) };
 }
+
+export async function lockSeats(token: string, eventId: string, ids: string[]) {
+  for (const id of ids) {
+    const res = await api('POST', `/api/v1/events/${eventId}/seats/${id}/lock`, { token });
+    if (res.status !== 200) throw new Error(`lock failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+}
+
+export async function checkout(
+  token: string,
+  eventId: string,
+  body: { seatIds: string[]; checkoutId?: string; promoCode?: string; simulate?: 'success' | 'fail' },
+) {
+  return api('POST', `/api/v1/events/${eventId}/checkout`, {
+    token,
+    body: { checkoutId: body.checkoutId ?? crypto.randomUUID(), simulate: 'success', ...body },
+  });
+}
+
+export async function insertPromo(
+  eventId: string,
+  code: string,
+  opts: { type?: 'PERCENT' | 'FIXED'; value?: number; maxUses?: number; validToSql?: string; active?: boolean } = {},
+) {
+  const { type = 'PERCENT', value = 10, maxUses = 100, validToSql = null, active = true } = opts;
+  await db.raw(
+    `INSERT INTO promo_codes (event_id, code, type, value, max_uses, active, valid_to)
+     VALUES (?, ?, ?, ?, ?, ?, ${validToSql ?? 'NULL'})`,
+    [eventId, code, type, value, maxUses, active],
+  );
+}
