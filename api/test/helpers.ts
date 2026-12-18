@@ -1,0 +1,49 @@
+import bcrypt from 'bcryptjs';
+import { db } from '../src/db/knex.js';
+import { insertSeatGrid } from '../src/db/seats-sql.js';
+
+export { db };
+
+export async function truncateAll(): Promise<void> {
+  await db.raw('TRUNCATE tickets, seats, bookings, promo_codes, events, users CASCADE');
+}
+
+// Hashing once keeps the tests fast (cost 10 takes ~50 ms per hash).
+const PASSWORD = 'password123';
+let hashCache: string | undefined;
+async function passwordHash(): Promise<string> {
+  hashCache ??= await bcrypt.hash(PASSWORD, 10);
+  return hashCache;
+}
+
+export async function insertUser(
+  email: string,
+  role: 'CUSTOMER' | 'ORGANIZER' = 'CUSTOMER',
+): Promise<{ id: string; email: string; role: string }> {
+  const [user] = await db('users')
+    .insert({ name: email.split('@')[0], email, password_hash: await passwordHash(), role })
+    .returning(['id', 'email', 'role']);
+  return user;
+}
+
+/** Inserts an event starting `startsIn` from the DB clock, with a seat grid. */
+export async function insertEvent(
+  organizerId: string,
+  opts: { startsIn?: string; rows?: number; seatsPerRow?: number; vipRows?: number } = {},
+): Promise<{ id: string }> {
+  const { startsIn = '30 days', rows = 2, seatsPerRow = 5, vipRows = 1 } = opts;
+  const {
+    rows: [event],
+  } = await db.raw(
+    `INSERT INTO events (organizer_id, title, venue, starts_at, vip_price, regular_price)
+     VALUES (?, 'Test Event', 'Test Hall', now() + ?::interval, 200000, 80000) RETURNING id`,
+    [organizerId, startsIn],
+  );
+  await insertSeatGrid(db, event.id, rows, seatsPerRow, vipRows);
+  return event;
+}
+
+export async function seatIds(eventId: string): Promise<string[]> {
+  const rows = await db('seats').where({ event_id: eventId }).orderBy(['row_label', 'seat_number']).select('id');
+  return rows.map((r) => r.id);
+}
