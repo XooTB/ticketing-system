@@ -27,6 +27,8 @@ Demo accounts (password `password123` for both):
 
 The seed creates "Winter Concert" 30 days from now: 100 seats (rows A–B VIP ৳2,000, rows C–J Regular ৳800) and promo codes `WELCOME10` (10%, 100 uses), `LIMITED5` (20%, 5 uses) and `FLAT1000` (৳1,000 off, 50 uses).
 
+Screenshots of the main flows are in [docs/screenshots/](docs/screenshots/).
+
 In Swagger: call `POST /auth/login`, copy the `token`, press **Authorize** and paste it.
 
 ## How seat locking works
