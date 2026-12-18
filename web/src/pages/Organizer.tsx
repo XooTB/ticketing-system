@@ -270,7 +270,7 @@ function Report({ eventId }: { eventId: string }) {
         Report <button className="link" onClick={load}>refresh</button>
       </h3>
       <p>
-        <strong>{sold}</strong> tickets sold · {m.bookings} booking(s) ({m.confirmedBookings} confirmed, {m.refundedBookings} refunded)
+        Tickets sold: <strong>{sold}</strong> · {m.bookings} booking(s) ({m.confirmedBookings} confirmed, {m.refundedBookings} refunded)
       </p>
       <table className="report-table">
         <thead>
