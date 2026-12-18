@@ -5,6 +5,8 @@ import { db } from './db/knex.js';
 import { AppError } from './lib/errors.js';
 import { newRouter } from './lib/router.js';
 import authRoutes from './modules/auth/routes.js';
+import eventRoutes from './modules/events/routes.js';
+import seatRoutes from './modules/seats/routes.js';
 
 export const app = newRouter();
 
@@ -16,6 +18,8 @@ app.get('/api/health', async (c) => {
 });
 
 app.route('/api/v1', authRoutes);
+app.route('/api/v1', eventRoutes);
+app.route('/api/v1', seatRoutes);
 
 app.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
   type: 'http',
