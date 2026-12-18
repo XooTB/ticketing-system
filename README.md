@@ -23,9 +23,17 @@ docker compose up --build -d      # db + api (runs migrations and seed) + web
 Demo accounts (password `password123` for both):
 
 - `customer@demo.com` (CUSTOMER)
-- `organizer@demo.com` (ORGANIZER, owns "Winter Concert")
+- `organizer@demo.com` (ORGANIZER, owns all three demo events)
 
-The seed creates "Winter Concert" 30 days from now: 100 seats (rows A–B VIP ৳2,000, rows C–J Regular ৳800) and promo codes `WELCOME10` (10%, 100 uses), `LIMITED5` (20%, 5 uses) and `FLAT1000` (৳1,000 off, 50 uses).
+The seed creates three events, with start times based on the DB clock when they are first created:
+
+| Event | Starts | Shows |
+|---|---|---|
+| Winter Concert | in 30 days | The normal flow: 100 seats (rows A–B VIP ৳2,000, rows C–J Regular ৳800) and promo codes `WELCOME10` (10%, 100 uses), `LIMITED5` (20%, 5 uses) and `FLAT1000` (৳1,000 off, 50 uses). |
+| Rooftop Jazz Night | in 6 hours | The 12 h cancel cut-off: customer@demo.com already holds seats C5–C6, and My Bookings shows "Cancellation closed". The event can still be booked. |
+| Morning Theatre Matinee | 1 hour ago | A started event: the seat map is read-only. customer@demo.com holds seats A3–A4. |
+
+The demo times age with the clock (after 6 hours the jazz night has started too). `docker compose down -v && docker compose up --build -d` recreates everything fresh.
 
 Screenshots of the main flows are in [docs/screenshots/](docs/screenshots/).
 
@@ -90,7 +98,7 @@ All API commands run in `/api` and need the database: `docker compose up -d db`.
 cd api && npm install
 npm run migrate            # knex migrate latest
 npm run migrate:rollback   # roll back all migrations
-npm run seed               # seeds only an empty database
+npm run seed               # adds missing demo users and events
 npm run dev                # API on :3000 with reload
 npm test                   # Vitest against the ticketing_test database (migrated fresh each run)
 npx tsc --noEmit           # type check
@@ -136,7 +144,7 @@ Each module has `routes.ts` (OpenAPI route + handler), `service.ts` (business ru
 - Payment is mocked (`simulate: "success" | "fail"`).
 - One API instance (the seat-map cache is in process memory).
 - Seats on the 12 h refund hold are shown as SOLD; nobody can tell them apart from sold seats.
-- The seed runs on every API start but only inserts into an empty database, so restarting never wipes data.
+- The seed runs on every API start but only adds demo users and events that are missing (by email / title), so restarting never wipes or changes data. Its two demo bookings are inserted directly, exactly as checkout would store them (paid, no promo).
 - Organizers cannot lock seats (403); the seat map tells them so.
 - The event list shows bookable events first, then past and cancelled ones (with a `cancelled` flag).
 
