@@ -4,17 +4,17 @@ Real output of `npm run load-test` (in `/scripts`) against the Docker stack (`do
 
 Scenario B picks 3 random seats per user, so the number of sold seats varies from run to run (it can be below 100 when some seats were never picked). The invariants must hold every time.
 
-## Load test run a2a8480c
+## Load test run 44d6deac
 
 - API: http://localhost:3000/api/v1
-- Started (DB clock): 2026-12-18T05:00:38.881024+00:00
+- Started (DB clock): 2026-12-18T05:04:09.900042+00:00
 - Node v24.18.0
 
 ### A. 60 users lock the same seat at once
 
 | Requests | Status codes | Time |
 |---|---|---|
-| 60 | 200 x 1, 409 x 59 | 425 ms |
+| 60 | 200 x 1, 409 x 59 | 892 ms |
 
 | Invariant | Result | Detail |
 |---|---|---|
@@ -26,24 +26,24 @@ Scenario B picks 3 random seats per user, so the number of sold seats varies fro
 
 | Requests | Status codes | Time |
 |---|---|---|
-| 661 | 200 x 96, 201 x 61, 409 x 504 | 3912 ms |
+| 666 | 200 x 100, 201 x 66, 409 x 500 | 6979 ms |
 
 | Invariant | Result | Detail |
 |---|---|---|
-| no 5xx / network errors | PASS | {"200":96,"201":61,"409":504} |
-| locks: only 200 or 409 | PASS | locks {"200":96,"409":504} in 3464 ms |
-| every holder checked out (201) | PASS | checkouts {"201":61} in 448 ms |
-| SOLD seats <= 100 | PASS | sold=96 |
+| no 5xx / network errors | PASS | {"200":100,"201":66,"409":500} |
+| locks: only 200 or 409 | PASS | locks {"200":100,"409":500} in 6159 ms |
+| every holder checked out (201) | PASS | checkouts {"201":66} in 820 ms |
+| SOLD seats <= 100 | PASS | sold=100 |
 | every SOLD seat has exactly one ACTIVE ticket | PASS | violations=0 |
 | no seat has two ACTIVE tickets | PASS | violations=0 |
-| ACTIVE tickets = SOLD seats | PASS | active=96, sold=96 |
-| tickets across bookings never repeat a seat | PASS | 96 tickets, 96 distinct seats |
+| ACTIVE tickets = SOLD seats | PASS | active=100, sold=100 |
+| tickets across bookings never repeat a seat | PASS | 100 tickets, 100 distinct seats |
 
 ### C. 50 users check out at once with a 5-use promo
 
 | Requests | Status codes | Time |
 |---|---|---|
-| 50 | 201 x 5, 409 x 45 | 236 ms |
+| 50 | 201 x 5, 409 x 45 | 374 ms |
 
 | Invariant | Result | Detail |
 |---|---|---|
@@ -56,7 +56,7 @@ Scenario B picks 3 random seats per user, so the number of sold seats varies fro
 
 | Requests | Status codes | Time |
 |---|---|---|
-| 20 | 200 x 19, 201 x 1 | 136 ms |
+| 20 | 200 x 19, 201 x 1 | 180 ms |
 
 | Invariant | Result | Detail |
 |---|---|---|
