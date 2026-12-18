@@ -103,6 +103,8 @@ cd ../scripts && npm install
 npm run load-test          # needs the full Docker stack running
 ```
 
+**CI:** `.github/workflows/ci.yml` runs on every push to `main` and on every pull request: the API type check and tests against a Postgres 16 service, the web type check and build, and the load-test script's type check. The load test itself is not run in CI, because it needs the full Docker stack.
+
 The load test creates its own `[load-test] …` events and users through the API and checks the invariants directly in Postgres. Results of a real run: [docs/load-test-results.md](docs/load-test-results.md). Reset demo data afterwards with `docker compose down -v && docker compose up --build -d`.
 
 ## Project layout
