@@ -153,3 +153,11 @@ export async function overbookingInvariants(eventId: string) {
     sold_without_one_ticket: number;
   };
 }
+
+/** Lock + checkout in one go; returns the booking body. */
+export async function buy(token: string, eventId: string, ids: string[], promoCode?: string) {
+  await lockSeats(token, eventId, ids);
+  const res = await checkout(token, eventId, { seatIds: ids, promoCode });
+  if (res.status !== 201) throw new Error(`checkout failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}

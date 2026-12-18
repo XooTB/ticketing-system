@@ -106,4 +106,28 @@ router.openapi(
     c.json(await service.addPromo(currentUser(c).id, c.req.valid('param').id, c.req.valid('json')), 201),
 );
 
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/organizer/events/{id}/cancel',
+    tags: ['Organizer'],
+    summary: 'Cancel your event (everyone gets 100% back)',
+    description:
+      'Role: ORGANIZER (event owner). Every CONFIRMED booking is refunded 100% of totalPaid. ' +
+      'Bookings the customer already cancelled keep their 90% refund. Calling it again returns 200 ' +
+      'with refundedBookings = 0.',
+    security: bearer,
+    middleware: organizerOnly,
+    request: { params: EventIdParam },
+    responses: {
+      200: jsonResponse(
+        z.object({ event: EventSchema, refundedBookings: z.number().int(), refundedAmount: z.number().int() }),
+        'Cancelled',
+      ),
+      ...errorResponses({ 400: ['VALIDATION_ERROR'], ...authErrors, 404: ['EVENT_NOT_FOUND'], 422: ['EVENT_CLOSED'] }),
+    },
+  }),
+  async (c) => c.json(await service.cancelEvent(currentUser(c).id, c.req.valid('param').id), 200),
+);
+
 export default router;

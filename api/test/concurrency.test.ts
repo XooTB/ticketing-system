@@ -60,7 +60,7 @@ describe('concurrency', () => {
 
     const held = new Map<string, { token: string; seats: string[] }>();
     for (const r of lockResults.filter((x) => x.res.status === 200)) {
-      const entry = held.get(r.user.id) ?? { token: r.user.token, seats: [] };
+      const entry = held.get(r.user.id) ?? { token: r.user.token, seats: [] as string[] };
       entry.seats.push(r.seat);
       held.set(r.user.id, entry);
     }

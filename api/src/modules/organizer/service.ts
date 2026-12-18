@@ -1,6 +1,7 @@
 import { db } from '../../db/knex.js';
 import { insertSeatGrid } from '../../db/seats-sql.js';
 import { AppError, isUniqueViolation, notFound } from '../../lib/errors.js';
+import { REFUND_HOLD_HOURS } from '../../lib/money.js';
 import { toEventDto } from '../events/service.js';
 import * as repo from './repo.js';
 
@@ -69,4 +70,25 @@ export async function addPromo(
 export async function listPromos(organizerId: string, eventId: string) {
   if (!(await repo.findOwnEvent(db, organizerId, eventId))) throw eventNotFound();
   return (await repo.listPromos(eventId)).map(toPromoDto);
+}
+
+/** Organizer cancels the event: every CONFIRMED booking gets 100% of total_paid back. */
+export async function cancelEvent(organizerId: string, eventId: string) {
+  const refunded = await db.transaction(async (trx) => {
+    const event = await repo.lockOwnEventForUpdate(trx, organizerId, eventId);
+    if (!event) throw eventNotFound();
+    if (event.status === 'CANCELLED') return []; // idempotent
+    if (event.started) throw new AppError(422, 'EVENT_CLOSED', 'The event has already started');
+
+    await repo.markEventCancelled(trx, eventId);
+    const bookings = await repo.refundAllConfirmed(trx, eventId);
+    await repo.releaseAllSeats(trx, eventId, REFUND_HOLD_HOURS);
+    return bookings;
+  });
+
+  return {
+    event: toEventDto((await repo.findOwnEvent(db, organizerId, eventId))!),
+    refundedBookings: refunded.length,
+    refundedAmount: refunded.reduce((sum, b) => sum + b.refund_amount, 0),
+  };
 }
