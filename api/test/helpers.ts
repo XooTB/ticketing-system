@@ -47,3 +47,32 @@ export async function seatIds(eventId: string): Promise<string[]> {
   const rows = await db('seats').where({ event_id: eventId }).orderBy(['row_label', 'seat_number']).select('id');
   return rows.map((r) => r.id);
 }
+
+import { app } from '../src/app.js';
+import { signToken, type Role } from '../src/lib/jwt.js';
+
+export type ApiResult = { status: number; body: any };
+
+/** Calls the app in-process. */
+export async function api(
+  method: string,
+  path: string,
+  opts: { token?: string; body?: unknown } = {},
+): Promise<ApiResult> {
+  const headers: Record<string, string> = {};
+  if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await app.request(path, {
+    method,
+    headers,
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+
+/** A user row plus a valid token for it. */
+export async function makeUser(email: string, role: Role = 'CUSTOMER') {
+  const user = await insertUser(email, role);
+  return { ...user, token: await signToken(user.id, role) };
+}
