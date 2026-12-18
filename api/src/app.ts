@@ -1,9 +1,10 @@
+import { createRoute, z } from '@hono/zod-openapi';
 import { swaggerUI } from '@hono/swagger-ui';
 import { HTTPException } from 'hono/http-exception';
 import { logger } from 'hono/logger';
 import { db } from './db/knex.js';
 import { AppError } from './lib/errors.js';
-import { newRouter } from './lib/router.js';
+import { jsonResponse, newRouter } from './lib/router.js';
 import authRoutes from './modules/auth/routes.js';
 import eventRoutes from './modules/events/routes.js';
 import seatRoutes from './modules/seats/routes.js';
@@ -15,10 +16,20 @@ export const app = newRouter();
 
 if (process.env.NODE_ENV !== 'test') app.use('*', logger());
 
-app.get('/api/health', async (c) => {
-  await db.raw('select 1');
-  return c.json({ status: 'ok' });
-});
+app.openapi(
+  createRoute({
+    method: 'get',
+    path: '/api/health',
+    tags: ['Health'],
+    summary: 'Health check (API and database)',
+    description: 'Public.',
+    responses: { 200: jsonResponse(z.object({ status: z.literal('ok') }), 'Healthy') },
+  }),
+  async (c) => {
+    await db.raw('select 1');
+    return c.json({ status: 'ok' as const }, 200);
+  },
+);
 
 app.route('/api/v1', authRoutes);
 app.route('/api/v1', eventRoutes);

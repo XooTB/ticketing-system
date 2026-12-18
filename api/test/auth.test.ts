@@ -67,6 +67,29 @@ describe('auth', () => {
     const res = await api('GET', '/api/openapi.json');
     expect(res.status).toBe(200);
     expect(res.body.components.securitySchemes.Bearer).toMatchObject({ type: 'http', scheme: 'bearer' });
-    expect(res.body.paths['/api/v1/auth/login']).toBeDefined();
+    const paths = Object.entries(res.body.paths).flatMap(([p, ops]: [string, any]) =>
+      Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`),
+    );
+    expect(paths.sort()).toEqual(
+      [
+        'POST /api/v1/auth/register',
+        'POST /api/v1/auth/login',
+        'GET /api/v1/auth/me',
+        'GET /api/v1/events',
+        'GET /api/v1/events/{id}',
+        'GET /api/v1/events/{id}/seats',
+        'POST /api/v1/events/{id}/seats/{seatId}/lock',
+        'DELETE /api/v1/events/{id}/seats/{seatId}/lock',
+        'POST /api/v1/events/{id}/checkout',
+        'GET /api/v1/my/bookings',
+        'POST /api/v1/bookings/{id}/cancel',
+        'GET /api/v1/organizer/events',
+        'POST /api/v1/organizer/events',
+        'POST /api/v1/organizer/events/{id}/promos',
+        'POST /api/v1/organizer/events/{id}/cancel',
+        'GET /api/v1/organizer/events/{id}/report',
+        'GET /api/health',
+      ].sort(),
+    );
   });
 });
