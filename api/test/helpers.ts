@@ -107,3 +107,49 @@ export async function insertPromo(
     [eventId, code, type, value, maxUses, active],
   );
 }
+
+/** Many customers at once (one bulk insert), each with a token. */
+export async function makeUsers(n: number, prefix = 'user') {
+  const hash = await passwordHash();
+  const rows = await db('users')
+    .insert(
+      Array.from({ length: n }, (_, i) => ({
+        name: `${prefix}${i}`,
+        email: `${prefix}${i}@test.com`,
+        password_hash: hash,
+        role: 'CUSTOMER',
+      })),
+    )
+    .returning(['id', 'email']);
+  return Promise.all(rows.map(async (u: any) => ({ ...u, token: await signToken(u.id, 'CUSTOMER') })));
+}
+
+export function countStatuses(results: { status: number }[]): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const r of results) out[r.status] = (out[r.status] ?? 0) + 1;
+  return out;
+}
+
+/** The no-overbooking invariants, checked directly in the DB. */
+export async function overbookingInvariants(eventId: string) {
+  const { rows } = await db.raw(
+    `SELECT
+       (SELECT count(*) FROM seats WHERE event_id = :e AND status = 'SOLD')::int AS sold_seats,
+       (SELECT count(*) FROM seats WHERE event_id = :e)::int AS total_seats,
+       (SELECT count(*) FROM tickets t JOIN seats s ON s.id = t.seat_id
+          WHERE s.event_id = :e AND t.status = 'ACTIVE')::int AS active_tickets,
+       (SELECT count(*) FROM (SELECT t.seat_id FROM tickets t JOIN seats s ON s.id = t.seat_id
+          WHERE s.event_id = :e AND t.status = 'ACTIVE' GROUP BY t.seat_id HAVING count(*) > 1) x)::int AS seats_with_two_active,
+       (SELECT count(*) FROM seats s WHERE s.event_id = :e AND s.status = 'SOLD'
+          AND (SELECT count(*) FROM tickets t WHERE t.seat_id = s.id AND t.status = 'ACTIVE'
+               AND t.booking_id = s.booking_id) <> 1)::int AS sold_without_one_ticket`,
+    { e: eventId },
+  );
+  return rows[0] as {
+    sold_seats: number;
+    total_seats: number;
+    active_tickets: number;
+    seats_with_two_active: number;
+    sold_without_one_ticket: number;
+  };
+}
