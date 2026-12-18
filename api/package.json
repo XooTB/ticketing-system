@@ -13,7 +13,7 @@
     "migrate:rollback": "tsx src/db/migrate.ts rollback",
     "seed": "tsx src/db/seed.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "NODE_OPTIONS=\"--import tsx\" vitest run"
   },
   "dependencies": {
     "@hono/node-server": "^1.19.20",
