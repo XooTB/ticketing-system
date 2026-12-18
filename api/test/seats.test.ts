@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { api, db, insertEvent, makeUser, seatIds, truncateAll } from './helpers.js';
+import { api, db, insertEvent, makeUser, seatIds, truncateAll, sqlWrite } from './helpers.js';
 
 type U = Awaited<ReturnType<typeof makeUser>>;
 let alice: U;
@@ -100,7 +100,7 @@ describe('locks', () => {
 
   it('lets someone else take an expired lock', async () => {
     await api('POST', lockPath(seats[0]), { token: alice.token });
-    await db.raw(`UPDATE seats SET locked_until = now() - interval '1 second' WHERE id = ?`, [seats[0]]);
+    await sqlWrite(`UPDATE seats SET locked_until = now() - interval '1 second' WHERE id = ?`, [seats[0]]);
 
     // The expired lock reads as AVAILABLE everywhere.
     const map = await api('GET', `/api/v1/events/${eventId}/seats`, { token: alice.token });
@@ -115,19 +115,19 @@ describe('locks', () => {
 
   it('gives a fresh expiry when re-locking your own expired lock', async () => {
     const first = await api('POST', lockPath(seats[0]), { token: alice.token });
-    await db.raw(`UPDATE seats SET locked_until = now() - interval '1 second' WHERE id = ?`, [seats[0]]);
+    await sqlWrite(`UPDATE seats SET locked_until = now() - interval '1 second' WHERE id = ?`, [seats[0]]);
     const again = await api('POST', lockPath(seats[0]), { token: alice.token });
     expect(again.status).toBe(200);
     expect(Date.parse(again.body.lockedUntil)).toBeGreaterThan(Date.parse(first.body.lockedUntil) - 2000);
   });
 
   it('returns 422 EVENT_CLOSED for a cancelled or started event', async () => {
-    await db.raw(`UPDATE events SET status = 'CANCELLED', cancelled_at = now() WHERE id = ?`, [eventId]);
+    await sqlWrite(`UPDATE events SET status = 'CANCELLED', cancelled_at = now() WHERE id = ?`, [eventId]);
     const cancelled = await api('POST', lockPath(seats[0]), { token: alice.token });
     expect(cancelled.status).toBe(422);
     expect(cancelled.body.code).toBe('EVENT_CLOSED');
 
-    await db.raw(`UPDATE events SET status = 'PUBLISHED', cancelled_at = NULL, starts_at = now() - interval '1 minute' WHERE id = ?`, [eventId]);
+    await sqlWrite(`UPDATE events SET status = 'PUBLISHED', cancelled_at = NULL, starts_at = now() - interval '1 minute' WHERE id = ?`, [eventId]);
     const started = await api('POST', lockPath(seats[0]), { token: alice.token });
     expect(started.status).toBe(422);
     expect(started.body.code).toBe('EVENT_CLOSED');
@@ -135,12 +135,12 @@ describe('locks', () => {
   });
 
   it('cannot lock a seat on the refund hold until available_from passes', async () => {
-    await db.raw(`UPDATE seats SET available_from = now() + interval '12 hours' WHERE id = ?`, [seats[0]]);
+    await sqlWrite(`UPDATE seats SET available_from = now() + interval '12 hours' WHERE id = ?`, [seats[0]]);
     const held = await api('POST', lockPath(seats[0]), { token: alice.token });
     expect(held.status).toBe(409);
     expect(statusOf(held.body.details.snapshot, seats[0])).toBe('SOLD');
 
-    await db.raw(`UPDATE seats SET available_from = now() - interval '1 second' WHERE id = ?`, [seats[0]]);
+    await sqlWrite(`UPDATE seats SET available_from = now() - interval '1 second' WHERE id = ?`, [seats[0]]);
     const ok = await api('POST', lockPath(seats[0]), { token: alice.token });
     expect(ok.status).toBe(200);
     expect((await db('seats').where({ id: seats[0] }).first()).available_from).toBeNull();

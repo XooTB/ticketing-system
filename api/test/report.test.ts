@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { api, buy, db, insertEvent, insertPromo, lockSeats, makeUser, seatIds, truncateAll } from './helpers.js';
+import { api, buy, db, insertEvent, insertPromo, lockSeats, makeUser, seatIds, truncateAll, sqlWrite } from './helpers.js';
 
 afterAll(() => db.destroy());
 beforeEach(truncateAll);
@@ -21,7 +21,7 @@ describe('organizer report', () => {
     await api('POST', `/api/v1/bookings/${bobs.id}/cancel`, { token: bob.token });
     // Carol: holds B3 (live), and an expired lock on B4 counts as available
     await lockSeats(carol.token, eventId, [s[7], s[8]]);
-    await db.raw(`UPDATE seats SET locked_until = now() - interval '1 second' WHERE id = ?`, [s[8]]);
+    await sqlWrite(`UPDATE seats SET locked_until = now() - interval '1 second' WHERE id = ?`, [s[8]]);
 
     const res = await api('GET', `/api/v1/organizer/events/${eventId}/report`, { token: org.token });
     expect(res.status).toBe(200);
@@ -53,7 +53,7 @@ describe('organizer report', () => {
     // 99% off 80000 -> discount 79200, paid 800; fee 80, payout 720
     await insertPromo(eventId, 'BIG', { value: 99 });
     await buy(alice.token, eventId, [s[5]], 'BIG');
-    await db.raw(`UPDATE bookings SET subtotal = 80005, total_paid = 805 WHERE event_id = ?`, [eventId]);
+    await sqlWrite(`UPDATE bookings SET subtotal = 80005, total_paid = 805 WHERE event_id = ?`, [eventId]);
     const res = await api('GET', `/api/v1/organizer/events/${eventId}/report`, { token: org.token });
     expect(res.body.money).toMatchObject({ kept: 805, platformFee: 81, organizerPayout: 724 }); // 80.5 -> 81
 

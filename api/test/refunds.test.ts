@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { api, buy, db, insertEvent, insertPromo, makeUser, seatIds, truncateAll } from './helpers.js';
+import { api, buy, db, insertEvent, insertPromo, makeUser, seatIds, truncateAll, sqlWrite } from './helpers.js';
 
 type U = Awaited<ReturnType<typeof makeUser>>;
 let alice: U;
@@ -11,7 +11,7 @@ let seats: string[]; // 0..4 VIP 2000 tk, 5..9 REGULAR 800 tk
 const cancel = (token: string, id: string) => api('POST', `/api/v1/bookings/${id}/cancel`, { token });
 const cancelEvent = (token: string, id = eventId) => api('POST', `/api/v1/organizer/events/${id}/cancel`, { token });
 const setStartsIn = (interval: string) =>
-  db.raw(`UPDATE events SET starts_at = now() + ?::interval WHERE id = ?`, [interval, eventId]);
+  sqlWrite(`UPDATE events SET starts_at = now() + ?::interval WHERE id = ?`, [interval, eventId]);
 
 beforeEach(async () => {
   await truncateAll();

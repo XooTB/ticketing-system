@@ -1,12 +1,21 @@
 import { db } from '../../db/knex.js';
 import { lockSeconds } from '../../lib/config.js';
+import { createCache } from '../../lib/cache.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { buildSnapshot, type Snapshot } from '../../lib/snapshot.js';
 import * as repo from './repo.js';
 
-/** The seat map as seen by one user (null = anonymous). */
+/** Shared seat-map rows per event. Single API instance assumed (see README, Decisions). */
+export const seatMapCache = createCache(repo.loadSeatMap);
+
+/** Call after every committed write to an event's seats. */
+export function invalidateSeatMap(eventId: string): void {
+  seatMapCache.invalidate(eventId);
+}
+
+/** The seat map as seen by one user (null = anonymous), built from the cached rows. */
 export async function getSnapshot(eventId: string, userId: string | null): Promise<Snapshot> {
-  const data = await repo.loadSeatMap(eventId);
+  const data = await seatMapCache.getOrLoad(eventId);
   if (!data) throw notFound('EVENT_NOT_FOUND', 'Event not found');
   return buildSnapshot(data, userId);
 }
@@ -22,6 +31,9 @@ export async function lock(eventId: string, seatId: string, userId: string) {
     if (event.status !== 'PUBLISHED' || !event.open) throw eventClosed();
     return repo.lockSeat(trx, eventId, seatId, userId, lockSeconds());
   });
+
+  // Committed (or nothing changed). A failed lock also drops the entry: a cheap self-heal.
+  invalidateSeatMap(eventId);
 
   if (!locked) {
     if (!(await repo.seatExists(eventId, seatId))) {
@@ -42,6 +54,7 @@ export async function lock(eventId: string, seatId: string, userId: string) {
 
 export async function unlock(eventId: string, seatId: string, userId: string) {
   const ok = await repo.unlockSeat(eventId, seatId, userId);
+  invalidateSeatMap(eventId);
   if (!ok) {
     throw notFound('LOCK_NOT_FOUND', 'You do not hold a live lock on this seat', {
       snapshot: await getSnapshot(eventId, userId),

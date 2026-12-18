@@ -3,6 +3,7 @@ import { insertSeatGrid } from '../../db/seats-sql.js';
 import { AppError, isUniqueViolation, notFound } from '../../lib/errors.js';
 import { feeAndPayout, REFUND_HOLD_HOURS } from '../../lib/money.js';
 import { toEventDto } from '../events/service.js';
+import { invalidateSeatMap } from '../seats/service.js';
 import * as repo from './repo.js';
 
 const eventNotFound = () => notFound('EVENT_NOT_FOUND', 'Event not found');
@@ -85,6 +86,7 @@ export async function cancelEvent(organizerId: string, eventId: string) {
     await repo.releaseAllSeats(trx, eventId, REFUND_HOLD_HOURS);
     return bookings;
   });
+  invalidateSeatMap(eventId);
 
   return {
     event: toEventDto((await repo.findOwnEvent(db, organizerId, eventId))!),

@@ -161,3 +161,15 @@ export async function buy(token: string, eventId: string, ids: string[], promoCo
   if (res.status !== 201) throw new Error(`checkout failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body;
 }
+
+import { seatMapCache } from '../src/modules/seats/service.js';
+
+/**
+ * Direct SQL that changes rows behind the app's back (e.g. to make time pass).
+ * The app would have invalidated the seat-map cache after a real write, so do it here too.
+ */
+export async function sqlWrite(query: string, bindings: any = []) {
+  const result = await db.raw(query, bindings);
+  seatMapCache.clear();
+  return result;
+}

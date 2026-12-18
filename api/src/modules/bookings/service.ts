@@ -1,6 +1,7 @@
 import { db } from '../../db/knex.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { CANCEL_CUTOFF_HOURS, REFUND_HOLD_HOURS, userCancelRefund } from '../../lib/money.js';
+import { invalidateSeatMap } from '../seats/service.js';
 import { toBookingDto } from './dto.js';
 import * as repo from './repo.js';
 
@@ -34,6 +35,7 @@ export async function cancelBooking(bookingId: string, userId: string) {
     await repo.markUserCancelled(trx, bookingId, userCancelRefund(booking.total_paid));
     await repo.releaseBookingSeats(trx, [bookingId], REFUND_HOLD_HOURS);
   });
+  invalidateSeatMap(eventId);
 
   return toBookingDto(await repo.findBooking(db, bookingId));
 }

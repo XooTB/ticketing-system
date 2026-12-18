@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { api, checkout, db, insertEvent, insertPromo, lockSeats, makeUser, seatIds, truncateAll } from './helpers.js';
+import { api, checkout, db, insertEvent, insertPromo, lockSeats, makeUser, seatIds, truncateAll, sqlWrite } from './helpers.js';
 
 type U = Awaited<ReturnType<typeof makeUser>>;
 let alice: U;
@@ -50,7 +50,7 @@ describe('checkout', () => {
   it('rejects seats that are not locked, expired, or locked by someone else (410)', async () => {
     await lockSeats(alice.token, eventId, [seats[0], seats[1]]);
     await lockSeats(bob.token, eventId, [seats[2]]);
-    await db.raw(`UPDATE seats SET locked_until = now() - interval '1 second' WHERE id = ?`, [seats[1]]);
+    await sqlWrite(`UPDATE seats SET locked_until = now() - interval '1 second' WHERE id = ?`, [seats[1]]);
 
     const res = await checkout(alice.token, eventId, { seatIds: [seats[0], seats[1], seats[2], seats[3]] });
     expect(res.status).toBe(410);
@@ -138,7 +138,7 @@ describe('checkout', () => {
 
   it('returns 422 EVENT_CLOSED with a snapshot when the event is cancelled', async () => {
     await lockSeats(alice.token, eventId, [seats[0]]);
-    await db.raw(`UPDATE events SET status = 'CANCELLED', cancelled_at = now() WHERE id = ?`, [eventId]);
+    await sqlWrite(`UPDATE events SET status = 'CANCELLED', cancelled_at = now() WHERE id = ?`, [eventId]);
     const res = await checkout(alice.token, eventId, { seatIds: [seats[0]] });
     expect(res.status).toBe(422);
     expect(res.body.code).toBe('EVENT_CLOSED');
