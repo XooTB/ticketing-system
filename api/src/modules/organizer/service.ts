@@ -1,7 +1,7 @@
 import { db } from '../../db/knex.js';
 import { insertSeatGrid } from '../../db/seats-sql.js';
 import { AppError, isUniqueViolation, notFound } from '../../lib/errors.js';
-import { REFUND_HOLD_HOURS } from '../../lib/money.js';
+import { feeAndPayout, REFUND_HOLD_HOURS } from '../../lib/money.js';
 import { toEventDto } from '../events/service.js';
 import * as repo from './repo.js';
 
@@ -90,5 +90,37 @@ export async function cancelEvent(organizerId: string, eventId: string) {
     event: toEventDto((await repo.findOwnEvent(db, organizerId, eventId))!),
     refundedBookings: refunded.length,
     refundedAmount: refunded.reduce((sum, b) => sum + b.refund_amount, 0),
+  };
+}
+
+/** Tickets sold and what the organizer earns after the 10% platform fee. */
+export async function report(organizerId: string, eventId: string) {
+  const event = await repo.findOwnEvent(db, organizerId, eventId);
+  if (!event) throw eventNotFound();
+  const [tiers, m] = await Promise.all([repo.seatReport(eventId), repo.moneyReport(eventId)]);
+  const kept = m.total_paid - m.refunded;
+  const { fee, payout } = feeAndPayout(kept);
+  return {
+    event: toEventDto(event),
+    tiers: tiers.map((t) => ({
+      tier: t.tier,
+      total: t.total,
+      sold: t.sold,
+      lockedNow: t.locked,
+      onRefundHold: t.on_hold,
+      availableNow: t.available,
+    })),
+    money: {
+      bookings: m.bookings,
+      confirmedBookings: m.confirmed,
+      refundedBookings: m.refunded_bookings,
+      gross: m.gross,
+      discounts: m.discounts,
+      totalPaid: m.total_paid,
+      refunded: m.refunded,
+      kept,
+      platformFee: fee,
+      organizerPayout: payout,
+    },
   };
 }

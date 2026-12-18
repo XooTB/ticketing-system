@@ -130,4 +130,52 @@ router.openapi(
   async (c) => c.json(await service.cancelEvent(currentUser(c).id, c.req.valid('param').id), 200),
 );
 
+const ReportSchema = z
+  .object({
+    event: EventSchema,
+    tiers: z.array(
+      z.object({
+        tier: z.enum(['VIP', 'REGULAR']),
+        total: z.number().int(),
+        sold: z.number().int().openapi({ description: 'ACTIVE tickets' }),
+        lockedNow: z.number().int(),
+        onRefundHold: z.number().int(),
+        availableNow: z.number().int(),
+      }),
+    ),
+    money: z.object({
+      bookings: z.number().int(),
+      confirmedBookings: z.number().int(),
+      refundedBookings: z.number().int(),
+      gross: z.number().int().openapi({ description: 'Sum of subtotals (paisa)' }),
+      discounts: z.number().int(),
+      totalPaid: z.number().int(),
+      refunded: z.number().int(),
+      kept: z.number().int().openapi({ description: 'totalPaid - refunded' }),
+      platformFee: z.number().int().openapi({ description: '10% of kept, half-up' }),
+      organizerPayout: z.number().int().openapi({ description: 'kept - platformFee' }),
+    }),
+  })
+  .openapi('EventReport');
+
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/organizer/events/{id}/report',
+    tags: ['Organizer'],
+    summary: 'Sales report for your event',
+    description:
+      'Role: ORGANIZER (event owner). Seats per tier (sold, locked now, on refund hold, available now) and ' +
+      'event money: platform fee = 10% of (totalPaid - refunded), rounded half-up once on the total.',
+    security: bearer,
+    middleware: organizerOnly,
+    request: { params: EventIdParam },
+    responses: {
+      200: jsonResponse(ReportSchema, 'Report'),
+      ...errorResponses({ 400: ['VALIDATION_ERROR'], ...authErrors, 404: ['EVENT_NOT_FOUND'] }),
+    },
+  }),
+  async (c) => c.json(await service.report(currentUser(c).id, c.req.valid('param').id), 200),
+);
+
 export default router;

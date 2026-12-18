@@ -101,3 +101,47 @@ export async function releaseAllSeats(trx: Knex.Transaction, eventId: string, ho
     [holdHours, eventId],
   );
 }
+
+/** Seat counts per tier, with expiry and refund-hold rules applied using now(). */
+export async function seatReport(eventId: string) {
+  const { rows } = await db.raw(
+    `SELECT s.tier,
+            count(*)::int AS total,
+            count(t.id)::int AS sold,
+            count(*) FILTER (WHERE s.status = 'LOCKED' AND s.locked_until > now())::int AS locked,
+            count(*) FILTER (WHERE s.status = 'AVAILABLE' AND s.available_from > now())::int AS on_hold,
+            count(*) FILTER (WHERE (s.status = 'AVAILABLE' AND (s.available_from IS NULL OR s.available_from <= now()))
+                                OR (s.status = 'LOCKED' AND s.locked_until <= now()))::int AS available
+     FROM seats s
+     LEFT JOIN tickets t ON t.seat_id = s.id AND t.status = 'ACTIVE'
+     WHERE s.event_id = ?
+     GROUP BY s.tier
+     ORDER BY s.tier DESC`,
+    [eventId],
+  );
+  return rows as { tier: 'VIP' | 'REGULAR'; total: number; sold: number; locked: number; on_hold: number; available: number }[];
+}
+
+/** Event-level money (discounts apply per booking, so this is not split by tier). */
+export async function moneyReport(eventId: string) {
+  const { rows } = await db.raw(
+    `SELECT count(*)::int AS bookings,
+            count(*) FILTER (WHERE status = 'CONFIRMED')::int AS confirmed,
+            count(*) FILTER (WHERE status = 'REFUNDED')::int AS refunded_bookings,
+            coalesce(sum(subtotal), 0)::int AS gross,
+            coalesce(sum(discount), 0)::int AS discounts,
+            coalesce(sum(total_paid), 0)::int AS total_paid,
+            coalesce(sum(refund_amount), 0)::int AS refunded
+     FROM bookings WHERE event_id = ?`,
+    [eventId],
+  );
+  return rows[0] as {
+    bookings: number;
+    confirmed: number;
+    refunded_bookings: number;
+    gross: number;
+    discounts: number;
+    total_paid: number;
+    refunded: number;
+  };
+}
