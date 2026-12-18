@@ -8,6 +8,7 @@ import authRoutes from './modules/auth/routes.js';
 import eventRoutes from './modules/events/routes.js';
 import seatRoutes from './modules/seats/routes.js';
 import checkoutRoutes from './modules/checkout/routes.js';
+import organizerRoutes from './modules/organizer/routes.js';
 
 export const app = newRouter();
 
@@ -22,6 +23,7 @@ app.route('/api/v1', authRoutes);
 app.route('/api/v1', eventRoutes);
 app.route('/api/v1', seatRoutes);
 app.route('/api/v1', checkoutRoutes);
+app.route('/api/v1', organizerRoutes);
 
 app.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
   type: 'http',
