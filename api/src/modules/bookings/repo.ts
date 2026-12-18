@@ -81,3 +81,43 @@ export async function findBookings(
 export async function findBooking(conn: Knex | Knex.Transaction, bookingId: string) {
   return (await findBookings(conn, { bookingId }))[0];
 }
+
+/** Locks one of the user's bookings. Returns undefined if it is not theirs. */
+export async function lockOwnBooking(trx: Knex.Transaction, bookingId: string, userId: string) {
+  const { rows } = await trx.raw(
+    `SELECT id, status, total_paid FROM bookings WHERE id = ? AND user_id = ? FOR UPDATE`,
+    [bookingId, userId],
+  );
+  return rows[0] as { id: string; status: 'CONFIRMED' | 'REFUNDED'; total_paid: number } | undefined;
+}
+
+export async function bookingEventId(bookingId: string, userId: string): Promise<string | undefined> {
+  const row = await db('bookings').where({ id: bookingId, user_id: userId }).first('event_id');
+  return row?.event_id;
+}
+
+export async function markUserCancelled(trx: Knex.Transaction, bookingId: string, refundAmount: number) {
+  await trx.raw(
+    `UPDATE bookings
+     SET status = 'REFUNDED', refund_amount = ?, refund_reason = 'USER_CANCELLED', refunded_at = now()
+     WHERE id = ?`,
+    [refundAmount, bookingId],
+  );
+}
+
+/**
+ * Tickets of these bookings -> REFUNDED, and their seats -> AVAILABLE, but not
+ * lockable until the hold ends (available_from = now() + hold).
+ */
+export async function releaseBookingSeats(trx: Knex.Transaction, bookingIds: string[], holdHours: number) {
+  if (bookingIds.length === 0) return;
+  await trx.raw(`UPDATE tickets SET status = 'REFUNDED' WHERE booking_id = ANY(?::uuid[]) AND status = 'ACTIVE'`, [
+    bookingIds,
+  ]);
+  await trx.raw(
+    `UPDATE seats
+     SET status = 'AVAILABLE', booking_id = NULL, available_from = now() + make_interval(hours => ?)
+     WHERE booking_id = ANY(?::uuid[])`,
+    [holdHours, bookingIds],
+  );
+}
