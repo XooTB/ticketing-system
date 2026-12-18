@@ -109,6 +109,7 @@ npm run build
 
 cd ../scripts && npm install
 npm run load-test          # needs the full Docker stack running
+npm run demo:race          # ~10 s: 60 users grab the same seat → 1 wins, 59 rejected
 ```
 
 **CI:** `.github/workflows/ci.yml` runs on every push to `main` and on every pull request: the API type check and tests against a Postgres 16 service, the web type check and build, and the load-test script's type check. The load test itself is not run in CI, because it needs the full Docker stack.

@@ -4,16 +4,17 @@
 //   DATABASE_URL  default postgres://ticketing:ticketing@localhost:5433/ticketing
 // Prints markdown. Exits 1 if any invariant fails.
 import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 
 const API = process.env.API_URL ?? 'http://localhost:3000/api/v1';
 const DATABASE_URL = process.env.DATABASE_URL ?? 'postgres://ticketing:ticketing@localhost:5433/ticketing';
 const RUN = randomUUID().slice(0, 8);
-const db = new pg.Client({ connectionString: DATABASE_URL });
+export const db = new pg.Client({ connectionString: DATABASE_URL });
 
 type Res = { status: number; body: any };
 type Check = { name: string; pass: boolean; detail: string };
-type Report = { name: string; requests: number; statuses: Record<number, number>; checks: Check[]; ms: number };
+export type Report = { name: string; requests: number; statuses: Record<number, number>; checks: Check[]; ms: number };
 
 async function call(method: string, path: string, token?: string, body?: unknown): Promise<Res> {
   try {
@@ -42,7 +43,7 @@ const check = (name: string, pass: boolean, detail: string): Check => ({ name, p
 
 // ---------- setup helpers (not timed) ----------
 
-async function organizerToken(): Promise<string> {
+export async function organizerToken(): Promise<string> {
   const res = await call('POST', '/auth/login', undefined, { email: 'organizer@demo.com', password: 'password123' });
   if (res.status !== 200) throw new Error(`organizer login failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body.token;
@@ -94,7 +95,7 @@ async function timed<T>(fn: () => Promise<T>): Promise<[T, number]> {
 
 // ---------- scenarios ----------
 
-async function scenarioA(orgToken: string): Promise<Report> {
+export async function scenarioA(orgToken: string): Promise<Report> {
   const event = await createEvent(orgToken, 'A one seat', 10, 10, 2);
   const users = await registerUsers(60, 'a');
   const seat = event.seatIds[0];
@@ -274,8 +275,11 @@ async function main() {
   process.exit(failed.length === 0 ? 0 : 1);
 }
 
-main().catch(async (err) => {
-  console.error(err);
-  await db.end().catch(() => {});
-  process.exit(1);
-});
+// Only run when executed directly, so demo-race.ts can import scenario A.
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(async (err) => {
+    console.error(err);
+    await db.end().catch(() => {});
+    process.exit(1);
+  });
+}

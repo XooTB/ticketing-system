@@ -6,7 +6,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "load-test": "tsx load-test.ts"
+    "load-test": "tsx load-test.ts",
+    "demo:race": "tsx demo-race.ts"
   },
   "dependencies": {
     "pg": "^8.23.1",
