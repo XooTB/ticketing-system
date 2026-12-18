@@ -11,6 +11,7 @@ export default function Organizer() {
   const [events, setEvents] = useState<EventDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [reportVersion, setReportVersion] = useState(0);
 
   const load = useCallback(() => {
     api<EventDto[]>('GET', '/organizer/events')
@@ -34,6 +35,7 @@ export default function Organizer() {
       window.alert(err instanceof ApiError ? err.message : 'Cancel failed');
     }
     load();
+    setReportVersion((v) => v + 1);
   }
 
   if (error) return <p className="error">{error}</p>;
@@ -78,6 +80,7 @@ export default function Organizer() {
                   Cancel event (refund everyone 100%)
                 </button>
               )}
+              <Report eventId={current.id} key={`report-${current.id}-${reportVersion}`} />
               <AddPromoForm eventId={current.id} key={`promo-${current.id}`} />
             </div>
           ) : (
@@ -225,5 +228,85 @@ function AddPromoForm({ eventId }: { eventId: string }) {
       {msg && <p className={msg.ok ? 'success' : 'error'}>{msg.text}</p>}
       <button type="submit">Add promo</button>
     </form>
+  );
+}
+
+type ReportDto = {
+  tiers: { tier: string; total: number; sold: number; lockedNow: number; onRefundHold: number; availableNow: number }[];
+  money: {
+    bookings: number;
+    confirmedBookings: number;
+    refundedBookings: number;
+    gross: number;
+    discounts: number;
+    totalPaid: number;
+    refunded: number;
+    kept: number;
+    platformFee: number;
+    organizerPayout: number;
+  };
+};
+
+function Report({ eventId }: { eventId: string }) {
+  const [report, setReport] = useState<ReportDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    api<ReportDto>('GET', `/organizer/events/${eventId}/report`)
+      .then(setReport)
+      .catch((e) => setError(e.message));
+  }, [eventId]);
+  useEffect(load, [load]);
+
+  if (error) return <p className="error">{error}</p>;
+  if (!report) return <p className="muted">Loading report…</p>;
+  const m = report.money;
+  const sold = report.tiers.reduce((n, t) => n + t.sold, 0);
+
+  return (
+    <div className="report">
+      <h3>
+        Report <button className="link" onClick={load}>refresh</button>
+      </h3>
+      <p>
+        <strong>{sold}</strong> tickets sold · {m.bookings} booking(s) ({m.confirmedBookings} confirmed, {m.refundedBookings} refunded)
+      </p>
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th>Tier</th>
+            <th className="num">Seats</th>
+            <th className="num">Sold</th>
+            <th className="num">Locked now</th>
+            <th className="num">Refund hold</th>
+            <th className="num">Available</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.tiers.map((t) => (
+            <tr key={t.tier}>
+              <td>{t.tier}</td>
+              <td className="num">{t.total}</td>
+              <td className="num">{t.sold}</td>
+              <td className="num">{t.lockedNow}</td>
+              <td className="num">{t.onRefundHold}</td>
+              <td className="num">{t.availableNow}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <table className="report-table money-table">
+        <tbody>
+          <tr><td>Gross (list prices)</td><td className="num">{money(m.gross)}</td></tr>
+          <tr><td>Discounts</td><td className="num">−{money(m.discounts)}</td></tr>
+          <tr><td>Total paid</td><td className="num">{money(m.totalPaid)}</td></tr>
+          <tr><td>Refunded</td><td className="num">−{money(m.refunded)}</td></tr>
+          <tr><td>Kept</td><td className="num">{money(m.kept)}</td></tr>
+          <tr><td>Platform fee (10%)</td><td className="num">−{money(m.platformFee)}</td></tr>
+          <tr><td><strong>Your payout</strong></td><td className="num"><strong>{money(m.organizerPayout)}</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
